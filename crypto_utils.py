@@ -35,12 +35,15 @@ def load_or_create_key_pair(directory):
         temp_path = Path(key_file.name)
         try:
             with key_file:
+                # Write private key with restrictive permissions so only server instance has access to it
                 key_file.write(private_pem)
             temp_path.replace(private_path)
         finally:
+            # Clean up temp file
             temp_path.unlink(missing_ok=True)
     else:
         private_key = serialization.load_pem_private_key(private_pem, password=None)
+        # Validate the loaded key is RSA and has a minimum size of 2048 bits
         if not isinstance(private_key, rsa.RSAPrivateKey) or private_key.key_size < 2048:
             raise ValueError("Server signing key must be RSA with at least 2048 bits")
     # Export public half for signature verification and keep private half on server instance

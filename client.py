@@ -37,6 +37,7 @@ def validate_response(query, response, trusted_fingerprint):
     if response["record_type"] != query["record_type"] or response["record_type"] != "A":
         raise ValueError("Record type mismatch or unsupported type")
     address = response["address"]
+    # Verify IP address is a valid IPv4 address string
     if not isinstance(address, str):
         raise ValueError("Invalid IPv4 address")
     try:
@@ -98,11 +99,13 @@ def main():
         return 1
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as client:
+            # Set timeout so client doesn't hang if the server is unreachable or fails to respond
             client.settimeout(3)
             client.connect(SERVER_ADDRESS)
             client.send(json.dumps(query).encode("utf-8"))
             packet = client.recv(65535)
         try:
+            # Decode server reply and validate it against the query and fingerprint
             response = json.loads(packet.decode("utf-8"))
         except (ValueError, RecursionError):
             raise ValueError("Malformed response JSON") from None

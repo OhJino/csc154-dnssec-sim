@@ -18,10 +18,12 @@ SIGNATURE_LIFETIME = 60
 QUERY_FIELDS = {"name": 253, "record_type": 16, "transaction_id": 64, "nonce": 64}
 
 def answer_query(query, private_key, public_pem, key_id):
+    # Validate query fields and return a signed response or error status
     response = {"type": "DNS_RESPONSE", "status": "MALFORMED_QUERY"}
     if not isinstance(query, dict) or query.get("type") != "DNS_QUERY":
         return response
     question = {"type": "DNS_QUERY"}
+    # Validate each field against its maximum length and type. If any field is invalid, return a malformed query response
     for field, max_length in QUERY_FIELDS.items():
         value = query.get(field)
         if not isinstance(value, str) or not 0 < len(value) <= max_length:
@@ -43,6 +45,7 @@ def answer_query(query, private_key, public_pem, key_id):
         return response
     # Short lifetime so the client rejects stale answers
     now = int(time.time())
+    # Update response with record data, key ID, public key, and validity period
     response.update(
         status="SUCCESS",
         name=question["name"],
@@ -60,6 +63,7 @@ def answer_query(query, private_key, public_pem, key_id):
 
 def main():
     try:
+        # Open a UDP socket and bind it to the server IP. Load or create the server's RSA key pair for signing responses
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as server:
             server.bind(SERVER_ADDRESS)
             # Reuse signing key so the client's saved fingerprint stays valid even after server restart
@@ -68,6 +72,7 @@ def main():
             public_pem = (keys / "server_public.pem").read_text(encoding="ascii")
             key_id = fingerprint(public_key)
             host, port = SERVER_ADDRESS
+            # Print server info
             print(f"Listening on {host}:{port} (UDP)")
             print("Public key: keys/server_public.pem")
             print(f"Trust-anchor fingerprint: {key_id}", flush=True)
@@ -76,6 +81,7 @@ def main():
             while True:
                 packet, peer = server.recvfrom(65535)
                 try:
+                    # Decode incoming packet and validate if it is a DNS query
                     query = json.loads(packet.decode("utf-8"))
                 except (ValueError, RecursionError):
                     query = None
@@ -91,6 +97,7 @@ def main():
                         f"{peer[0]}:{peer[1]} -> {status}", flush=True
                     )
     except KeyboardInterrupt:
+        # handle Ctrl + C
         print("Server stopped")
         return 0
     except (OSError, ValueError, TypeError, UnsupportedAlgorithm) as error:
